@@ -11,13 +11,32 @@ const userRoutes = require("./routes/user.routes");
 
 const app = express();
 
+// Trust proxy for secure cookies behind reverse proxies (Render / Cloudflare)
+app.set("trust proxy", 1);
+
+// Configure allowed CORS origins
+const configuredOrigins = process.env.CLIENT_URL
+  ? process.env.CLIENT_URL.split(",").map((url) => url.trim().replace(/\/$/, ""))
+  : [];
+const allowedOrigins = [
+  ...configuredOrigins,
+  "http://localhost:5173",
+  "https://lost-and-found-portal-ksnh.onrender.com",
+].filter(Boolean);
+
 // Middleware
 app.use(helmet());
 app.use(
   cors({
-    origin:
-      process.env.CLIENT_URL ||
-      "https://lost-and-found-portal-ksnh.onrender.com",
+    origin: (origin, callback) => {
+      // Allow requests with no origin (e.g. mobile apps, curl, server-to-server)
+      if (!origin) return callback(null, true);
+      const cleanOrigin = origin.replace(/\/$/, "");
+      if (allowedOrigins.includes(cleanOrigin) || allowedOrigins.includes("*")) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
     credentials: true,
   }),
 );
